@@ -2744,14 +2744,56 @@
             showToast(currentLang === 'fr' ? 'Adresse email copiée !' : 'Email address copied!', 'success');
         }
 
-        document.getElementById('contactForm').addEventListener('submit', (e) => {
+        const WEB3FORMS_KEY = '107d3b80-8afb-4c62-8866-2f0d504098f3';
+
+        document.getElementById('contactForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const name = document.getElementById('contactName').value;
-            const msg = currentLang === 'fr'
-                ? `Message transmis ! Merci ${name}, Esteban vous répondra rapidement.`
-                : `Message sent! Thank you ${name}, Esteban will reply shortly.`;
-            showToast(msg, 'success');
-            e.target.reset();
+            const form = e.target;
+            const btn = form.querySelector('button[type="submit"]');
+            const btnLabel = btn.querySelector('span');
+            const oldLabel = btnLabel.textContent;
+            const fr = currentLang === 'fr';
+
+            const name = document.getElementById('contactName').value.trim();
+            const email = document.getElementById('contactEmail').value.trim();
+            const subjSelect = document.getElementById('contactSubject');
+            const subject = subjSelect.options[subjSelect.selectedIndex].text;
+            const message = document.getElementById('contactMessage').value.trim();
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            btnLabel.textContent = fr ? 'Envoi en cours...' : 'Sending...';
+
+            try {
+                const res = await fetch('https://api.web3forms.com/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        access_key: WEB3FORMS_KEY,
+                        subject: `[Portfolio] ${subject}`,
+                        from_name: name,
+                        name: name,
+                        email: email,
+                        message: message
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Erreur');
+
+                const safeName = name.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                showToast(fr
+                    ? `Message envoyé ! Merci ${safeName}, Esteban vous répondra rapidement.`
+                    : `Message sent! Thank you ${safeName}, Esteban will reply shortly.`, 'success');
+                form.reset();
+            } catch (err) {
+                showToast(fr
+                    ? "Échec de l'envoi. Réessayez ou écrivez directement par email."
+                    : 'Sending failed. Please retry or email directly.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                btnLabel.textContent = oldLabel;
+            }
         });
 
         /* ---------------------------------------------------------------------
